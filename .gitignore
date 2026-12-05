@@ -1,0 +1,8 @@
+/sluss
+/sluss-tunnel
+*.test
+*.out
+.DS_Store
+verify-report.txt
+CLAUDE.local.md
+# fuzz failures are kept (testdata/fuzz) on purpose: they become regression tests

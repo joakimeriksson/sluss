@@ -1,0 +1,299 @@
+{
+  "socket": "~/.sluss/sluss.sock",
+  "data_dir": "~/.sluss",
+  "dashboard": {
+    "addr": "127.0.0.1:47850"
+  },
+  "shared": {
+    "dir": "~/sluss-shared"
+  },
+  "git": {
+    "read": [],
+    "write": []
+  },
+  "projects": {
+    "~/work/contiki-ng": {
+      "with": [
+        "~/work/csim:ro"
+      ],
+      "git": {
+        "read": [
+          "github.com/contiki-ng/*"
+        ],
+        "write": []
+      }
+    }
+  },
+  "agents": {
+    "claude": {
+      "kind": "claude-code",
+      "driver": "docker",
+      "image": "sluss/claude:latest",
+      "services": [
+        "anthropic"
+      ],
+      "egress": [
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org",
+        "storage.googleapis.com"
+      ],
+      "state_volume": "sluss-claude",
+      "cache_volume": "sluss-cache",
+      "cpus": "4",
+      "memory": "8g",
+      "pids": 2048
+    },
+    "claude-vm": {
+      "kind": "claude-code",
+      "driver": "apple-container",
+      "image": "sluss/claude:latest",
+      "services": [
+        "anthropic"
+      ],
+      "egress": [
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org"
+      ],
+      "state_volume": "sluss-claude-vm",
+      "network": "sluss-internal",
+      "cpus": "4",
+      "memory": "8g",
+      "pids": 2048
+    },
+    "codex": {
+      "kind": "codex",
+      "driver": "docker",
+      "image": "sluss/claude:latest",
+      "services": [
+        "chatgpt"
+      ],
+      "egress": [
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org",
+        "storage.googleapis.com"
+      ],
+      "state_volume": "sluss-codex",
+      "cache_volume": "sluss-cache",
+      "cpus": "4",
+      "memory": "8g",
+      "pids": 2048
+    },
+    "codex-vm": {
+      "kind": "codex",
+      "driver": "apple-container",
+      "image": "sluss/claude:latest",
+      "services": [
+        "chatgpt"
+      ],
+      "egress": [
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org",
+        "storage.googleapis.com"
+      ],
+      "state_volume": "sluss-codex-vm",
+      "network": "sluss-internal",
+      "cache_volume": "sluss-cache",
+      "cpus": "4",
+      "memory": "8g",
+      "pids": 2048
+    },
+    "claude-free": {
+      "kind": "claude-code",
+      "driver": "docker",
+      "image": "sluss/claude:latest",
+      "free": true,
+      "services": [
+        "anthropic"
+      ],
+      "egress": [
+        "deb.debian.org:80",
+        "deb.debian.org",
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org",
+        "storage.googleapis.com"
+      ],
+      "state_volume": "sluss-claude-free",
+      "cache_volume": "sluss-cache",
+      "cpus": "6",
+      "memory": "12g",
+      "pids": 4096
+    },
+    "claude-vm-free": {
+      "kind": "claude-code",
+      "driver": "apple-container",
+      "image": "sluss/claude:latest",
+      "free": true,
+      "services": [
+        "anthropic"
+      ],
+      "egress": [
+        "deb.debian.org:80",
+        "deb.debian.org",
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org",
+        "storage.googleapis.com"
+      ],
+      "state_volume": "sluss-claude-vm-free",
+      "cache_volume": "sluss-cache",
+      "cpus": "6",
+      "memory": "12g",
+      "pids": 4096,
+      "network": "sluss-internal"
+    },
+    "codex-free": {
+      "kind": "codex",
+      "driver": "docker",
+      "image": "sluss/claude:latest",
+      "free": true,
+      "services": [
+        "chatgpt"
+      ],
+      "egress": [
+        "deb.debian.org:80",
+        "deb.debian.org",
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org",
+        "storage.googleapis.com"
+      ],
+      "state_volume": "sluss-codex-free",
+      "cache_volume": "sluss-cache",
+      "cpus": "6",
+      "memory": "12g",
+      "pids": 4096
+    },
+    "codex-vm-free": {
+      "kind": "codex",
+      "driver": "apple-container",
+      "image": "sluss/claude:latest",
+      "free": true,
+      "services": [
+        "chatgpt"
+      ],
+      "egress": [
+        "deb.debian.org:80",
+        "deb.debian.org",
+        "github.com",
+        "api.github.com",
+        "codeload.github.com",
+        "objects.githubusercontent.com",
+        "raw.githubusercontent.com",
+        "pypi.org",
+        "files.pythonhosted.org",
+        "registry.npmjs.org",
+        "proxy.golang.org",
+        "sum.golang.org",
+        "storage.googleapis.com"
+      ],
+      "state_volume": "sluss-codex-vm-free",
+      "cache_volume": "sluss-cache",
+      "cpus": "6",
+      "memory": "12g",
+      "pids": 4096,
+      "network": "sluss-internal"
+    },
+    "shell": {
+      "kind": "shell",
+      "driver": "docker",
+      "image": "sluss/claude:latest",
+      "state_volume": "sluss-shell"
+    }
+  },
+  "network": {
+    "policy": "deny-by-default",
+    "rules": {
+      "cloud-metadata": {
+        "deny": [
+          "169.254.169.254",
+          "fd00:ec2::254",
+          "metadata.google.internal"
+        ]
+      },
+      "github-push": {
+        "allow": [
+          "github.com",
+          "api.github.com"
+        ],
+        "inject": [
+          "GH_TOKEN"
+        ],
+        "enabled": false
+      }
+    }
+  },
+  "secrets": {
+    "GH_TOKEN": {
+      "keychain": "github"
+    }
+  },
+  "allow_packages": {
+    "maven": [
+      "repo.maven.apache.org",
+      "repo1.maven.org"
+    ]
+  },
+  "approvals": {
+    "dialogs": "system"
+  },
+  "claude_code": {
+    "deny_paths": [
+      "~/.ssh",
+      "~/.aws",
+      "~/.gnupg"
+    ],
+    "protect_paths": []
+  }
+}

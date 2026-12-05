@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sluss dashboard</title>
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="brand"><span class="mark">✻</span> sluss <span class="sub">dashboard</span></div>
+  <span class="exp" title="Experimental: not reviewed yet.">EXPERIMENTAL</span>
+  <nav id="nav">
+    <button data-view="overview" class="on">Overview</button>
+    <button data-view="claude">Sessions</button>
+    <button data-view="risks">Risks</button>
+    <button data-view="network">Network</button>
+    <button data-view="log">Log</button>
+  </nav>
+  <label class="auto"><input type="checkbox" id="auto" checked> auto-refresh</label>
+</header>
+<main id="main"><p class="muted">Loading…</p></main>
+<div id="login" class="login hidden">
+  <div class="card">
+    <h2>Log in</h2>
+    <p>Open the dashboard with a one-time link: run <code>sluss dashboard</code>.</p>
+    <p class="muted" id="loginmsg"></p>
+  </div>
+</div>
+</body>
+</html>
