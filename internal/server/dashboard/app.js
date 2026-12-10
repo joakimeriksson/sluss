@@ -157,7 +157,7 @@ async function viewLog() {
     ...(logFilter.session ? { session: logFilter.session } : {}), ...(logFilter.denied ? { denied: "1" } : {}) });
   const j = await api("/dash/api/audit?" + q);
   const events = ["", "egress", "intercept", "service", "cc_session", "cc_tool", "cc_ask", "cc_grant", "cc_package", "cc_freeze", "cc_halt",
-    "cc_box", "cc_stop", "mail", "dashboard_login", "start", "stop"];
+    "cc_box", "cc_stop", "cc_kill", "cc_usage", "cc_usage_warning", "mail", "dashboard_login", "start", "stop"];
   const sel = el("select", {}, events.map((e) => el("option", { value: e, selected: e === logFilter.event }, e || "all events")));
   sel.addEventListener("change", () => { logFilter.event = sel.value; render(); });
   const sess = el("input", { type: "text", placeholder: "session-id", value: logFilter.session });
@@ -305,7 +305,7 @@ function ccInbox(s) {
       ? el("ul", {}, given.map((g) => el("li", {}, el("span", { class: "mono" }, "/inbox/" + g.name), " ",
         el("span", { class: "muted" }, `${g.bytes} bytes, ${g.until && !g.until.startsWith("0001") ? "until " + new Date(g.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "until the session ends"} `),
         el("button", { class: "link", onclick: () => ccTake(s.id, g.name) }, "take back"))))
-      : el("p", { class: "muted" }, "Nothing given. A file you give is copied (not its folder) and the agent is told where it is."),
+      : el("p", { class: "muted" }, "Nothing given. A file you give is put there on its own (not its folder; sluss give makes a clone that takes no disk, an upload here is a copy) and the agent is told where it is."),
     el("div", { class: "row" }, pick, dur, el("button", { class: "act", onclick: () => pick.files.length && ccGive(s.id, Array.from(pick.files), dur.value) }, "Give")),
     el("p", { class: "muted" }, "Or in a terminal: sluss give -for 1h ~/Downloads/plan.md. Never give secrets or personal data the agent should not have."));
 }
@@ -342,6 +342,124 @@ function ccGrants(s, pkgs) {
       el("button", { class: "act", onclick: () => ccSavePackage(saveName.value, s.grants) }, "Save this as a package")) : null,
     el("p", { class: "muted" }, "Never this computer (127.0.0.1, its own addresses), link-local addresses (cloud metadata) or multicast. " +
       "A host name must point to public addresses; for a machine on the local network, give its IP. Removing stops new connections; freeze cuts open ones."));
+}
+
+// ---------- what runs in a box and what it uses (sluss looks every few seconds) ----------
+
+const svgNS = "http://www.w3.org/2000/svg";
+function svg(tag, attrs, ...kids) {
+  const e = document.createElementNS(svgNS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v);
+  for (const k of kids) e.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return e;
+}
+const bytes = (n) => !n ? "0 B" : n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(1)} GB` : n >= 2 ** 20 ? `${Math.round(n / 2 ** 20)} MB` : n >= 1024 ? `${Math.round(n / 1024)} kB` : `${n} B`;
+const pct = (c) => `${Math.round(c || 0)}%`;
+const dur = (s) => s < 60 ? `${Math.round(s)} s` : s < 3600 ? `${Math.floor(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.floor((s % 3600) / 60)} min`;
+const hhmm = (t) => new Date(t).toLocaleTimeString("sv-SE", { hour: "2-digit", minute: "2-digit" });
+
+// spark: the box's CPU over the last hours, small, for the session list
+function spark(hist, max) {
+  const w = 90, h = 18;
+  if (!hist || hist.length < 2) return el("span", { class: "muted" }, "");
+  const t0 = new Date(hist[0].t).getTime(), t1 = new Date(hist[hist.length - 1].t).getTime();
+  const top = Math.max(max || 0, ...hist.map((p) => p.cpu), 1);
+  const pts = hist.map((p) => `${((new Date(p.t).getTime() - t0) / Math.max(t1 - t0, 1) * (w - 2) + 1).toFixed(1)},${(h - 1 - p.cpu / top * (h - 2)).toFixed(1)}`).join(" ");
+  return svg("svg", { class: "spark", width: w, height: h, viewBox: `0 0 ${w} ${h}`, role: "img", "aria-label": `CPU since ${hhmm(hist[0].t)}` },
+    svg("polyline", { class: "ln thin", points: pts }));
+}
+
+// chart: one measure over time (never two scales on one axis), its limit as a dashed line, a crosshair and tooltip
+function chart(title, hist, key, limit, fmt) {
+  const W = 640, H = 150, L = 56, R = 10, T = 10, B = 22, w = W - L - R, h = H - T - B;
+  const box = el("div", { class: "chart" }, el("h4", {}, title));
+  if (!hist || hist.length < 2) {
+    box.append(el("p", { class: "muted" }, "Not enough yet: a point every 15 seconds."));
+    return box;
+  }
+  const ts = hist.map((p) => new Date(p.t).getTime()), t0 = ts[0], t1 = Math.max(ts[ts.length - 1], t0 + 60e3);
+  const top = Math.max(limit || 0, ...hist.map((p) => p[key])) * 1.05 || 1;
+  const x = (t) => L + (t - t0) / (t1 - t0) * w, y = (v) => T + h - v / top * h;
+  const g = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `${title}, ${hhmm(t0)} to ${hhmm(t1)}` });
+  for (const v of [0, top / 2, limit && limit < top ? null : top / 1.05].filter((v) => v !== null)) {
+    g.append(svg("line", { class: "ax", x1: L, x2: W - R, y1: y(v), y2: y(v) }), svg("text", { x: L - 6, y: y(v) + 3, "text-anchor": "end" }, fmt(v)));
+  }
+  if (limit) g.append(svg("line", { class: "lim", x1: L, x2: W - R, y1: y(limit), y2: y(limit) }),
+    svg("text", { x: W - R, y: y(limit) - 4, "text-anchor": "end" }, "limit " + fmt(limit)));
+  g.append(svg("text", { x: L, y: H - 6 }, hhmm(t0)), svg("text", { x: W - R, y: H - 6, "text-anchor": "end" }, hhmm(t1)));
+  const line = hist.map((p, i) => `${i ? "L" : "M"}${x(ts[i]).toFixed(1)},${y(p[key]).toFixed(1)}`).join("");
+  g.append(svg("path", { class: "ar", d: `${line}L${x(ts[ts.length - 1]).toFixed(1)},${y(0)}L${x(t0).toFixed(1)},${y(0)}Z` }), svg("path", { class: "ln", d: line }));
+  const cross = svg("line", { class: "cross hidden", y1: T, y2: T + h }), dot = svg("circle", { class: "dot hidden", r: 4 });
+  const hit = svg("rect", { x: L, y: T, width: w, height: h, fill: "transparent" });
+  g.append(cross, dot, hit);
+  const tip = el("div", { class: "tip hidden" });
+  hit.addEventListener("mousemove", (e) => {
+    const r = g.getBoundingClientRect(), tx = t0 + ((e.clientX - r.left) / r.width * W - L) / w * (t1 - t0);
+    let i = 0;
+    for (let k = 1; k < ts.length; k++) if (Math.abs(ts[k] - tx) < Math.abs(ts[i] - tx)) i = k;
+    const px = x(ts[i]), py = y(hist[i][key]);
+    cross.setAttribute("x1", px); cross.setAttribute("x2", px); dot.setAttribute("cx", px); dot.setAttribute("cy", py);
+    cross.classList.remove("hidden"); dot.classList.remove("hidden"); tip.classList.remove("hidden");
+    tip.textContent = `${hhmm(ts[i])}  ${fmt(hist[i][key])}`;
+    tip.style.left = `${px / W * 100}%`; tip.style.top = `${(py / H) * r.height + 28}px`;
+  });
+  hit.addEventListener("mouseleave", () => { cross.classList.add("hidden"); dot.classList.add("hidden"); tip.classList.add("hidden"); });
+  box.append(g, tip);
+  return box;
+}
+
+async function ccKill(id, p) {
+  if (!confirm(`Stop ${p.name} (pid ${p.pid}) and everything it started? It gets SIGTERM, then SIGKILL after 3 seconds.`)) return;
+  const j = await api(`/dash/api/cc/${encodeURIComponent(id)}/kill`, { method: "POST", body: JSON.stringify({ pid: p.pid }) });
+  if (j.error) alert(j.error);
+  render();
+}
+
+const who = (uid) => uid === 0 ? "root" : uid === 1000 ? "agent" : `uid ${uid}`;
+
+function ccUsage(s, j) {
+  if (!j || !j.usage) return null;
+  const u = j.usage, cores = u.cpus || 0;
+  const procs = u.procs || [];
+  const depth = {};
+  for (const p of procs) depth[p.pid] = p.ppid in depth ? depth[p.ppid] + 1 : 0;
+  const now = Date.now();
+  return el("div", { class: "usage" },
+    el("h3", {}, "What runs in the box and what it uses"),
+    (u.warnings || []).map((w) => el("div", { class: "warnbox" }, "⚠ " + w)),
+    u.error ? el("p", { class: "no" }, "The process list could not be read: " + u.error) : null,
+    el("div", { class: "grid" },
+      stat(pct(u.cpu), `CPU now (100% = one core${cores ? `; it may use ${cores}` : ""})`),
+      stat(bytes(u.mem), `memory${u.mem_max ? " of " + bytes(u.mem_max) : ""}`, u.mem_max && u.mem >= 0.9 * u.mem_max ? "warn" : ""),
+      stat(String(u.pids || 0), `processes and threads${u.pids_max ? " of at most " + u.pids_max : ""}`),
+      stat(dur(u.cpu_secs || 0), "CPU time used"),
+      stat(`${pct(u.peak_cpu)} · ${bytes(u.peak_mem)}`, "highest CPU · memory"),
+      stat(String(u.seen || 0), "processes seen")),
+    el("div", { class: "charts" },
+      chart("CPU (100% = one core)", u.history, "cpu", cores * 100, pct),
+      chart(u.from === "vm" ? "Memory (the whole VM)" : "Memory", u.history, "mem", u.mem_max, bytes)),
+    j.running ? [el("h3", {}, `Running now (${procs.length})`),
+      table(["pid", "user", "CPU", "memory", "running for", "command", ""], procs.map((p) => el("tr", { class: p.own ? "own" : "" },
+        el("td", { class: "mono" }, String(p.pid)), el("td", {}, who(p.uid)), el("td", {}, pct(p.cpu_pct)), el("td", {}, bytes(p.rss)),
+        el("td", {}, dur(Math.max(0, (now - new Date(p.started).getTime()) / 1000))),
+        el("td", { class: "mono" }, "  ".repeat(Math.min(depth[p.pid] || 0, 8)) + (depth[p.pid] ? "└ " : ""), el("b", {}, p.name), " ", el("span", { class: "muted" }, p.cmd || ""),
+          p.own ? el("span", { class: "muted" }, "  (the box's own)") : null),
+        el("td", { class: "acts" }, p.own ? "" : el("button", { class: "link", onclick: () => ccKill(s.id, p) }, "stop")))))]
+      : el("p", { class: "muted" }, "The box has ended: the history above is kept while sluss runs."),
+    (u.events || []).length ? [el("h3", {}, "Started and ended (newest first; very short ones between two looks are not seen)"),
+      table(["time", "", "pid", "user", "command", "ran · CPU · memory"], u.events.slice(-80).reverse().map((e) => el("tr", { class: "tl" },
+        el("td", {}, time(e.at)), el("td", {}, el("span", { class: e.what === "ended" ? "pill" : "pill on" }, e.what)),
+        el("td", { class: "mono" }, String(e.pid)), el("td", {}, who(e.uid)),
+        el("td", { class: "mono" }, el("b", {}, e.name), " ", el("span", { class: "muted" }, e.cmd || "")),
+        el("td", { class: "muted" }, e.what === "ended" ? `${dur(e.ran || 0)} · ${(e.cpu || 0).toFixed(1)} s · ${bytes(e.peak_rss)}` : ""))))] : null);
+}
+
+// the session list's column: CPU over the last hours, and now
+function ccUsageCell(s) {
+  const u = s.usage;
+  if (!u) return "–";
+  return [spark(u.history, (u.cpus || 0) * 100), " ", el("span", { class: "nowrap" }, `${pct(u.cpu)} · ${bytes(u.mem)}`),
+    (u.warnings || []).length ? [" ", el("span", { class: "pill warn", title: u.warnings.join("\n") }, "⚠")] : null];
 }
 
 async function ccHalt(halt) {
@@ -396,6 +514,8 @@ async function viewClaude() {
       stat(sessions.reduce((n, s) => n + s.refused, 0), "refused tool calls", sessions.some((s) => s.refused) ? "warn" : ""),
       stat(sessions.reduce((n, s) => n + s.allowed, 0), "let through")),
   ];
+  const opened = sessions.find((s) => s.id === state.ccOpen && s.box);
+  const usage = opened ? await api(`/dash/api/cc/${encodeURIComponent(opened.id)}/usage`).catch(() => null) : null;
   const rows = [];
   for (const s of sessions) {
     const open = state.ccOpen && state.ccOpen === s.id;
@@ -411,6 +531,7 @@ async function viewClaude() {
       el("td", {}, datetime(s.started)),
       el("td", {}, time(s.last)),
       el("td", {}, ccStatus(s)),
+      el("td", {}, ccUsageCell(s)),
       el("td", {}, s.box ? `net ${s.net_allowed || 0} / ` : `${s.allowed} / `,
         (s.box ? s.net_refused : s.refused) ? el("span", { class: "no" }, String(s.box ? s.net_refused : s.refused)) : "0"),
       el("td", { class: "muted" }, s.box ? (s.agent !== s.kind ? s.agent : "") : tools),
@@ -420,20 +541,21 @@ async function viewClaude() {
         s.box ? el("button", { class: "link", onclick: (e) => { e.stopPropagation(); ccStop(s.id); } }, "stop") : null])));
     if (open) {
       const canGrant = s.box && !s.ended;
-      rows.push(el("tr", {}, el("td", { colspan: "11" }, el("div", { class: "trace" },
+      rows.push(el("tr", {}, el("td", { colspan: "12" }, el("div", { class: "trace" },
+        s.box ? ccUsage(s, usage) : null,
         ccFree(s),
         canGrant ? ccGrants(s, pkgs) : null,
         canGrant ? ccInbox(s) : null,
         s.box ? ccGit(s) : null,
         table(["time", "event", "tool", "target", "decision", "rule / why"], (s.recent || []).slice().reverse().map((e) => el("tr", { class: "tl" },
           el("td", {}, time(e.ts)), el("td", {}, e.hook), el("td", { class: "mono" }, e.tool || ""), el("td", { class: "mono" }, e.target || ""),
-          el("td", {}, e.hook !== "PreToolUse" && e.hook !== "network" && e.hook !== "git" ? "" : e.refused ? el("span", { class: "no" }, "refused") : el("span", { class: "ok" }, "passed"),
+          el("td", {}, e.hook === "usage" ? el("span", { class: e.target === "stopped" ? "muted" : "warn" }, e.target === "stopped" ? "stopped" : "warning") : e.hook !== "PreToolUse" && e.hook !== "network" && e.hook !== "git" ? "" : e.refused ? el("span", { class: "no" }, "refused") : el("span", { class: "ok" }, "passed"),
             canGrant && (e.hook === "network" || e.hook === "git") && e.refused && e.target && !(s.grants || []).includes(e.target) && !/frozen|stopped/.test(e.why || "")
               ? [" ", el("button", { class: "link", onclick: () => ccGrant(s.id, e.target, false) }, "allow")] : null),
-          el("td", { class: "why" }, e.refused ? [e.rule, e.why].filter(Boolean).join(": ") : ""))))))));
+          el("td", { class: "why" }, e.refused || e.hook === "usage" ? [e.rule, e.why].filter(Boolean).join(": ") : ""))))))));
     }
   }
-  out.push(rows.length ? table(["session", "agent", "where", "herdr pane", "project", "started", "last", "status", "passed / refused", "tools / config", ""], rows)
+  out.push(rows.length ? table(["session", "agent", "where", "herdr pane", "project", "started", "last", "status", "CPU · memory", "passed / refused", "tools / config", ""], rows)
     : el("p", { class: "muted" }, "No sessions yet. Start one with sluss claude or sluss codex in a project folder."));
   out.push(...ccMailView(j.mail || {}));
   out.push(...ccPackagesView(pkgs));
@@ -485,6 +607,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   }, 2000);
   setInterval(() => {
     const picked = Array.from(document.querySelectorAll("input[type=file]")).some((i) => i.files && i.files.length);
-    if ($("#auto").checked && !state.login && !picked && !document.querySelector("select:focus, input:focus")) render();
+    if ($("#auto").checked && !state.login && !picked && !document.querySelector("select:focus, input:focus, .chart:hover")) render();
   }, 3000);
 });

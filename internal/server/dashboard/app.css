@@ -78,3 +78,25 @@ button.act.danger { border-color: var(--bad); color: var(--bad); }
 .pill.warn { background: var(--warn); color: #fff; font-weight: 600; }
 td.warn { color: var(--warn); font-weight: 600; }
 td.mono { white-space: pre-line; }
+
+/* what runs in a box: charts (one measure each), the process tree */
+.usage { margin-bottom: 10px; }
+.charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; margin: 12px 0; }
+.chart { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.chart h4 { margin: 0 0 4px; font-size: 12.5px; color: var(--muted); font-weight: 600; }
+.chart svg { width: 100%; height: auto; display: block; }
+.chart text, .spark text { fill: var(--muted); font-size: 10px; }
+.chart .tip { position: absolute; pointer-events: none; background: var(--ink); color: var(--panel); font-size: 12px; padding: 3px 8px; border-radius: 6px; white-space: nowrap; transform: translate(-50%, -100%); }
+.ax { stroke: var(--line); stroke-width: 1; }
+.ln { stroke: var(--accent); fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.ln.thin { stroke-width: 1.5; }
+.ar { fill: var(--accent); opacity: .12; }
+.lim { stroke: var(--warn); stroke-width: 1; stroke-dasharray: 4 3; }
+.cross { stroke: var(--muted); stroke-width: 1; }
+.dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
+.spark { vertical-align: middle; }
+.nowrap { white-space: nowrap; }
+.warnbox { color: var(--warn); background: var(--warnbg); padding: 6px 10px; border-radius: 8px; margin: 6px 0; font-weight: 600; }
+tr.own td { color: var(--muted); }
+.pill.on { background: var(--goodbg); color: var(--good); }
+.warn { color: var(--warn); font-weight: 600; }

@@ -55,6 +55,8 @@ type ccBox struct {
 	denied time.Time            // the last refusal by the person: questions are refused at once for askCooldown after it
 	repos  map[string]bool      // repository grants for this session ("git-read github.com/o/r"); under ccMu
 	told   map[string]bool      // refusals the agent has been told about (once each); under ccMu
+	// the box itself, for commands sluss runs in it (the process list, stopping a process)
+	driver, name, user string
 }
 
 type ccBoxReq struct {
@@ -620,7 +622,7 @@ func (s *Server) ccBoxStart(w http.ResponseWriter, r *http.Request) {
 		Target: sandbox.InboxTarget, ReadOnly: true})
 	creds.env["SLUSS_INBOX"] = sandbox.InboxTarget
 	withLines = append(withLines, sandbox.InboxTarget+" (read-only) = files your person gives you for a while (sluss give); "+
-		"each is a copy and is removed when its time is up")
+		"each is a file of its own (changes to the original do not reach it) and is removed when its time is up")
 	if len(withLines) > 0 {
 		var env []string
 		for _, f := range folders {
@@ -781,12 +783,13 @@ func (s *Server) ccBoxStart(w http.ResponseWriter, r *http.Request) {
 	}
 	se.Box = name
 	b := &ccBox{stop: stop, conns: conns, kill: make(chan struct{}), grants: grants, quiet: map[string]time.Time{},
-		repos: map[string]bool{}, told: map[string]bool{}}
+		repos: map[string]bool{}, told: map[string]bool{}, driver: a.Driver, name: name, user: boxUser(a.Free)}
 	s.ccMu.Lock()
 	s.ccEvict()
 	s.cc[id] = se
 	s.ccBoxes[id] = b
 	s.ccMu.Unlock()
+	stopUsage := s.startUsage(id, se, a.Driver, name, b.user)
 	wctx, wstop := context.WithCancel(context.Background())
 	watched := make(chan struct{})
 	go func() {
@@ -802,6 +805,7 @@ func (s *Server) ccBoxStart(w http.ResponseWriter, r *http.Request) {
 		close(watched)
 	}()
 	end := func(why string) {
+		stopUsage() // before the box goes: nothing is run in a box that is stopping
 		if a.Free {
 			s.ccMu.Lock()
 			se.Saving = true
@@ -820,7 +824,9 @@ func (s *Server) ccBoxStart(w http.ResponseWriter, r *http.Request) {
 				close(a.done)
 			}
 		}
+		usage := se.usage
 		s.ccMu.Unlock()
+		s.usageSummary(id, usage)
 		_ = s.log.Write(audit.Entry{"event": "cc_session", "cc_session": id, "what": "end", "box": name, "source": why})
 	}
 	if !s.audit(w, audit.Entry{"event": "cc_session", "cc_session": id, "what": "start", "box": name, "agent": req.Agent, "kind": a.Kind,

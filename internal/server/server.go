@@ -65,6 +65,8 @@ type Server struct {
 	DialService   func(ctx context.Context, addr string) (net.Conn, error)
 	UpstreamRoots *x509.CertPool
 	Firewall      func(*egress.Firewall)
+	// BoxExec runs a command in a box and returns its output (tests; nil: the box's runtime, docker or container exec).
+	BoxExec func(ctx context.Context, driver, box, user string, argv []string) ([]byte, error)
 }
 
 func New(cfg *config.Config, log *audit.Log) *Server {

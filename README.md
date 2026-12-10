@@ -227,6 +227,28 @@ args = ["mail", "-as", "codex"]
 tool_timeout_sec = 660
 ```
 
+## What runs in a box, and what it uses
+
+Every 3 seconds sluss runs `sluss-tunnel ps` in each box, as the agent's user, and keeps what the kernel reports
+(`/proc`, and the box's cgroup in Docker; the whole VM's numbers in Apple's container). Click a session in the
+dashboard to see:
+
+- CPU and memory over the last 6 hours (a point every 15 s), each against the box's limit; the session list has a
+  small CPU line and the numbers now for every box;
+- the processes running now, as a tree, with CPU, memory, how long they have run and the command line, and a
+  **stop** button: SIGTERM to it and everything it started, SIGKILL after 3 seconds. Never the box's own processes
+  (init, sluss-tunnel), and only what the agent's user may stop;
+- which processes started and ended, with how long they ran, CPU time and the most memory they used;
+- warnings near a limit: memory at 90 %, processes at 90 %, every core busy for 5 minutes.
+
+A process shorter than the 3 seconds between two looks can be missed; the firewall still sees every connection,
+and Claude Code's own commands come through its hooks. Seeing every single exec would need kernel features (eBPF,
+fanotify) the box is deliberately not given. In a free box the agent is root and could change what `ps` reports.
+
+The dashboard holds command lines in memory only. The audit log gets `cc_usage_warning`, `cc_kill` (pid and program
+name) and, when the box ends, `cc_usage`: CPU seconds, the highest CPU and memory, how many processes ran, and the
+ten programs that used the most CPU ("node 412.3s ×37"). The history is lost when sluss restarts.
+
 ## Every Claude Code session on this computer
 
 `sluss hook` is a Claude Code hook (SessionStart, SessionEnd, PreToolUse): sessions appear in the dashboard, tools
@@ -279,7 +301,7 @@ Beyond host and address rules, sluss reads what a box sends where that matters:
 ## Code
 
 Go, standard library only. `cmd/sluss` (the host), `cmd/sluss-tunnel` (inside the box: init, proxy, transparent
-listener, DNS), `internal/{egress,tunnel,boxnet,sandbox,agents,services,intercept,gitrule,secrets,server,mail,audit,config}`,
+listener, DNS), `internal/{egress,tunnel,boxnet,sandbox,agents,services,intercept,gitrule,procs,secrets,server,mail,audit,config}`,
 `gate` (the extension interface: checks can only add refusals). `go vet ./... && go test -race ./...`.
 
 ## Not tested yet
@@ -296,6 +318,8 @@ run against a real box:
   `git clone`, `git push` with a swapped token, LFS, `gh`.
 - `/inbox` in a real box (Docker on colima and Apple's `container`): whether a file sluss adds on the host shows in
   a running box at once.
+- The process list and usage in a real box: whether Docker on colima gives each container its own cgroup at
+  `/sys/fs/cgroup` (cgroup v2, private namespace), and what Apple's `container exec` costs every 3 seconds.
 
 ## Differences from airlock
 

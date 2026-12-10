@@ -42,6 +42,7 @@ import (
 	"time"
 
 	"github.com/joakimeriksson/sluss/internal/boxnet"
+	"github.com/joakimeriksson/sluss/internal/procs"
 	"github.com/joakimeriksson/sluss/internal/tunnel"
 )
 
@@ -71,6 +72,10 @@ func main() {
 			err := runCodex(os.Args[2:]) // returns only on failure
 			fmt.Fprintln(os.Stderr, "sluss-tunnel codex:", err)
 			os.Exit(1)
+		case "ps":
+			os.Exit(psMode(procs.Box))
+		case "kill":
+			os.Exit(killMode(procs.Box, os.Args[2:]))
 		case "init":
 			if err := boxInit(); err != nil {
 				fmt.Fprintln(os.Stderr, "sluss-tunnel init:", err)
@@ -78,7 +83,7 @@ func main() {
 			}
 			return
 		default:
-			fmt.Fprintln(os.Stderr, "usage: sluss-tunnel [init | mcp | mail-hook | codex [args] | as-root -- cmd [args]]")
+			fmt.Fprintln(os.Stderr, "usage: sluss-tunnel [init | mcp | mail-hook | ps | kill <pid> <start> | codex [args] | as-root -- cmd [args]]")
 			os.Exit(2)
 		}
 	}

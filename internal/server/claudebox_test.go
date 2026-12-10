@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -51,6 +52,9 @@ func boxHarness(t *testing.T) (*ccHarness, *fakeBoxes) {
 		StateVolume: "vol", Pids: 1024}}
 	f := &fakeBoxes{stopped: make(chan string, 4)}
 	h.sv.StartBox = f.start
+	h.sv.BoxExec = func(context.Context, string, string, string, []string) ([]byte, error) {
+		return nil, errors.New("no box runtime in tests")
+	}
 	h.sv.Firewall = func(fw *egress.Firewall) {
 		f.mu.Lock()
 		f.fw, f.grants = fw, fw.Granted

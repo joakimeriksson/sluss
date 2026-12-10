@@ -11,6 +11,7 @@ import (
 
 	"github.com/joakimeriksson/sluss/gate"
 	"github.com/joakimeriksson/sluss/internal/audit"
+	"github.com/joakimeriksson/sluss/internal/procs"
 	"github.com/joakimeriksson/sluss/internal/sandbox"
 )
 
@@ -66,13 +67,16 @@ type ccSession struct {
 	// session saved, and, once it has ended, what it changed and whether that was saved
 	With    []string            `json:"with,omitempty"` // the other folders in the box: "/projects/x (read-write) = /Users/…/x"
 	Free    bool                `json:"free,omitempty"`
-	Git     []string            `json:"git,omitempty"`
-	Given   []givenFile         `json:"given,omitempty"` // files in its /inbox now // the repository lists: "read github.com/contiki-ng/*", "write …"
+	Git     []string            `json:"git,omitempty"`   // the repository lists: "read github.com/contiki-ng/*", "write …"
+	Given   []givenFile         `json:"given,omitempty"` // files in its /inbox now
 	User    string              `json:"user,omitempty"`
 	Image   string              `json:"image,omitempty"`
 	Resumed bool                `json:"resumed,omitempty"`
 	Saving  bool                `json:"saving,omitempty"`
 	Save    *sandbox.SaveReport `json:"save,omitempty"`
+	// what runs in the box and what it uses (usage.go); Usage is the brief view the session list is sent
+	usage *procs.Tracker
+	Usage *procs.View `json:"usage,omitempty"`
 }
 
 // ccHookReq is what `sluss hook` sends: the hook's input as Claude Code gave it (minus large fields) and the
@@ -364,6 +368,10 @@ func (s *Server) dashCC(w http.ResponseWriter, r *http.Request) {
 		}
 		c.Recent = append([]ccEvent(nil), x.Recent...)
 		c.Given = append([]givenFile(nil), x.Given...)
+		if x.usage != nil {
+			v := x.usage.Brief(brief)
+			c.Usage = &v
+		}
 		if b := s.ccBoxes[x.ID]; b != nil {
 			c.Grants = append(b.grants.List(), sortedTrue(b.repos)...)
 		}
