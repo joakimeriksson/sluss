@@ -253,7 +253,9 @@ func runBox(sock, command, agent, dir string, allow, pkgs, with, args []string, 
 			argv = append(append([]string{}, c[:3]...), args...)
 		}
 	}
-	bin, eargs, err := sandbox.ExecArgs(start.Driver, start.Box, start.User, argv, env, true)
+	// A terminal only when there is one: a script, a pipe or a command run by another program has none, and docker
+	// refuses -t then.
+	bin, eargs, err := sandbox.ExecArgs(start.Driver, start.Box, start.User, argv, env, isTerminal(os.Stdin))
 	if err != nil {
 		fail(err)
 	}
